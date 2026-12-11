@@ -75,7 +75,7 @@ pub mod backend {
     pub use crate::record::backend::{episode::unbound, poll::offline_since_ns};
 }
 
-pub(crate) const EPISODE_DIR: &str = "/sdcard/Android/data/org.airoa.yubigo/files";
+pub(crate) const EPISODE_DIR: &str = "/sdcard/Android/data/org.airoa.yubigo.oss/files";
 
 /// Messages the writer may fall behind by before [`Hub::record`] drops and
 /// counts them (`dropped`). Chosen by hand.

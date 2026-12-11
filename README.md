@@ -60,8 +60,8 @@ and the headset in developer mode (set in the Meta Horizon phone app).
 
    ```bash
    adb install -r yubi-go.apk
-   adb shell pm grant org.airoa.yubigo android.permission.CAMERA
-   adb shell pm grant org.airoa.yubigo horizonos.permission.USB_CAMERA
+   adb shell pm grant org.airoa.yubigo.oss android.permission.CAMERA
+   adb shell pm grant org.airoa.yubigo.oss horizonos.permission.USB_CAMERA
    ```
 
 4. Unplug the cable, plug in the hub, and open YUBI Go from the headset's library (under
