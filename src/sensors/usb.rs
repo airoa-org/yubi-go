@@ -250,7 +250,7 @@ fn request_permission(
     mgr: &JObject,
     dev: &JObject,
 ) -> jni::errors::Result<()> {
-    let action = env.new_string("org.airoa.yubigo.USB_PERMISSION")?;
+    let action = env.new_string("org.airoa.yubigo.oss.USB_PERMISSION")?;
     let intent_class = env.find_class(jni_str!("android/content/Intent"))?;
     let intent = env.new_object(
         intent_class,
