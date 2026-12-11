@@ -54,8 +54,11 @@ Install the APK and grant the two camera permissions as the README's
 - To update, install the new APK the same way. The camera permissions stay, so only the
   `adb install` line is needed. If a permission is missing, the app asks for it at launch.
 - `INSTALL_FAILED_UPDATE_INCOMPATIBLE` means a build signed by someone else is installed. Copy
-  `/sdcard/Android/data/org.airoa.yubigo/files/` off the headset before `adb uninstall`, because
-  uninstalling deletes the episodes.
+  `/sdcard/Android/data/org.airoa.yubigo.oss/files/` off the headset before `adb uninstall`,
+  because uninstalling deletes the episodes.
+- v0.1.0 was packaged as `org.airoa.yubigo`, so a newer APK installs next to it as a second app.
+  Copy `/sdcard/Android/data/org.airoa.yubigo/files/` off the headset, then
+  `adb uninstall org.airoa.yubigo`, and grant the camera permissions to the new package.
 - While YUBI Go is in the foreground, system prompts (such as the USB debugging prompt) open behind
   it. Press the Meta button to see and answer them.
 
@@ -551,7 +554,7 @@ level (`/recording_gate/gate_level`), the task status (`/task_sequence_manager/*
 
 ## 11. Episodes on disk
 
-Episodes are in `/sdcard/Android/data/org.airoa.yubigo/files/episodes/episode_<unix ms>/`.
+Episodes are in `/sdcard/Android/data/org.airoa.yubigo.oss/files/episodes/episode_<unix ms>/`.
 Each holds these files:
 
 - **`signals.mcap`** (ROS 2, uncompressed, about 24 MB per second with JPEG cameras on both
@@ -582,7 +585,7 @@ launch deletes it. If airoa_core failed during the episode, `meta.json` says
 To copy episodes to a computer, use the Viewer tab, or:
 
 ```bash
-adb pull /sdcard/Android/data/org.airoa.yubigo/files/episodes/
+adb pull /sdcard/Android/data/org.airoa.yubigo.oss/files/episodes/
 ```
 
 ## 12. Uploads
@@ -622,7 +625,7 @@ delete_after_upload: false
 
 ## 13. Files in the app's folder
 
-All in `/sdcard/Android/data/org.airoa.yubigo/files/`.
+All in `/sdcard/Android/data/org.airoa.yubigo.oss/files/`.
 
 | File | What it is |
 |---|---|

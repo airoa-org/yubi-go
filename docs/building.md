@@ -41,9 +41,9 @@ On macOS with Homebrew, also set `JAVA_HOME=/opt/homebrew/opt/openjdk@17` and pu
 export ANDROID_HOME="$HOME/Android/Sdk"        # macOS: ~/Library/Android/sdk
 ./android/build.sh
 adb install -r target/apk/yubi-go.apk
-adb shell pm grant org.airoa.yubigo android.permission.CAMERA   # once per headset
-adb shell pm grant org.airoa.yubigo horizonos.permission.USB_CAMERA
-adb shell am start -n org.airoa.yubigo/android.app.NativeActivity
+adb shell pm grant org.airoa.yubigo.oss android.permission.CAMERA   # once per headset
+adb shell pm grant org.airoa.yubigo.oss horizonos.permission.USB_CAMERA
+adb shell am start -n org.airoa.yubigo.oss/android.app.NativeActivity
 adb logcat -s yubigo
 ```
 
@@ -52,8 +52,8 @@ The build downloads the Rust crates and the speech engine, so it needs the netwo
 `build.sh` signs the APK with your machine's debug key (`~/.android/debug.keystore`), which it
 creates on the first build. Android installs an update only over an APK signed with the same
 key. So to replace the release APK with your own build, copy
-`/sdcard/Android/data/org.airoa.yubigo/files/` off the headset, then `adb uninstall
-org.airoa.yubigo`, because uninstalling deletes the episodes.
+`/sdcard/Android/data/org.airoa.yubigo.oss/files/` off the headset, then `adb uninstall
+org.airoa.yubigo.oss`, because uninstalling deletes the episodes.
 
 Release APKs are signed with AIRoA's release key instead: `build.sh` uses it when
 `YUBI_GO_KEYSTORE` names the keystore and `YUBI_GO_KEYSTORE_PASS` holds its password.
