@@ -47,7 +47,16 @@ fn android_main(app: AndroidApp) {
     info!("YUBI Go starting");
     crate::view::play_boot();
     let (vm, activity) = (app.vm_as_ptr(), app.activity_as_ptr());
-    hub().adopt_cameras(&Config::load(EPISODE_DIR));
+    let config = Config::load(EPISODE_DIR);
+    hub().adopt_cameras(&config);
+    info!(
+        "startup cameras: head_camera={} saved_roles={:?} saved_ports={:?} active_roles={:?} matched={}",
+        config.head_camera,
+        config.camera_roles.map(|roles| roles.ranks()),
+        config.camera_ports,
+        hub().roles().ranks(),
+        hub().cameras_matched(),
+    );
     // Before starting the core: a fresh install has no payload but the APK's.
     let assets = app.asset_manager();
     let open = |name: &str| {

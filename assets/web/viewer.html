@@ -62,7 +62,9 @@
   .side-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 10px 8px 14px; }
   .side-head h1 { font-size: 14px; margin: 0; letter-spacing: .04em; }
   #missing { margin: 0; padding: 0 14px 8px; color: var(--warn); font-size: 12px; }
-  #list { flex: 1; overflow-y: auto; min-height: 0; }
+  /* Anchor off: replacing the rows (every tick) must not drag the scroll. */
+  #list { flex: 1; overflow-y: auto; min-height: 0; overflow-anchor: none; }
+  #list:focus { outline: none; }
   .item {
     display: block; width: 100%; text-align: left; border: 0; border-radius: 0;
     border-top: 1px solid var(--line); background: none; padding: 7px 14px 7px 8px; min-height: 0;
@@ -208,7 +210,7 @@
     <div class="l"><span class="name">⇩ <span>LeRobot exports</span></span><span class="dim" id="exports-n"></span></div>
   </button>
   <label class="list-head"><input type="checkbox" id="pick-all"><span>select all</span><span id="count"></span></label>
-  <div id="list"></div>
+  <div id="list" tabindex="-1"></div>
   <div id="picked" hidden>
     <div class="l"><span id="picked-n"></span><button class="quiet" id="pick-clear">clear</button></div>
     <div class="actions">
@@ -455,7 +457,9 @@ function dirRow(path, name, node, depth, open) {
     saveOpened();
     renderList();
   };
-  return row(depth, box(eps), b);
+  const check = box(eps);
+  check.dataset.dir = path;
+  return row(depth, check, b);
 }
 
 // Gives every visible episode from the anchor to `ep` the state `on`.
@@ -493,6 +497,7 @@ function epRow(ep, depth) {
     select(ep.name);
   };
   const check = box([ep]);
+  check.dataset.ep = ep.name;
   check.onclick = (e) => {
     if (e.shiftKey) pickRange(ep, check.checked);
     else anchor = ep.name;
@@ -501,7 +506,22 @@ function epRow(ep, depth) {
 }
 
 // Folders first, by name, then the folder's own episodes, newest first.
+//
+// Every tick rebuilds the rows, and the checkbox just ticked is the focused
+// control. Taking a focused control out of this overflow box makes the
+// browser scroll that box back to the top, so choosing episodes to download
+// sent the operator down the list again after each one. Park focus on the
+// list, put the scroll back, then return focus to the same box.
 function renderList() {
+  const list = $("list");
+  const top = list.scrollTop;
+  const root = document.scrollingElement;
+  const pageTop = root ? root.scrollTop : 0;
+  const el = document.activeElement;
+  const focus = el instanceof HTMLInputElement && list.contains(el)
+    ? (el.dataset.ep ? ["ep", el.dataset.ep] : el.dataset.dir ? ["dir", el.dataset.dir] : null)
+    : null;
+  if (focus) list.focus({ preventScroll: true });
   const rows = [];
   visible = [];
   const walk = (node, path, depth) => {
@@ -517,14 +537,27 @@ function renderList() {
     }
   };
   walk(tree(episodes), "", 0);
-  $("list").replaceChildren(...rows);
+  list.replaceChildren(...rows);
   for (const name of [...picked]) if (!episodes.some((e) => e.name === name)) picked.delete(name);
   const chosen = episodes.filter((e) => picked.has(e.name));
   $("picked").hidden = chosen.length === 0;
-  $("list").classList.toggle("picking", chosen.length > 0);
+  list.classList.toggle("picking", chosen.length > 0);
   $("pick-all").checked = chosen.length > 0 && chosen.length === episodes.length;
   $("pick-all").indeterminate = chosen.length > 0 && chosen.length < episodes.length;
   text($("picked-n"), fill("{n} selected · {size}", { n: chosen.length, size: fmtBytes(chosen.reduce((sum, e) => sum + (e.bytes || 0), 0)) }));
+  const keep = () => {
+    list.scrollTop = top;
+    if (root) root.scrollTop = pageTop;
+  };
+  keep();
+  if (focus) {
+    let again = null;
+    for (const input of list.querySelectorAll("input[type=checkbox]")) {
+      if (input.dataset[focus[0]] === focus[1]) { again = input; break; }
+    }
+    if (again) again.focus({ preventScroll: true });
+  }
+  requestAnimationFrame(keep);
 }
 
 // The folder every chosen episode shares, or the top level.

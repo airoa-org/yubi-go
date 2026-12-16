@@ -29,6 +29,8 @@ const UI_TICK: Duration = Duration::from_millis(100);
 /// hand once "Cameras assigned" (1.2 s) ends, and short enough not to speak
 /// mid-task later.
 const WAVE_WINDOW: Duration = Duration::from_secs(15);
+/// Unmatched cameras report their pairing inputs occasionally, not at 10 Hz.
+const PAIRING_LOG_PERIOD: Duration = Duration::from_secs(5);
 
 /// What the render thread's controllers decided, for the panel to show.
 #[derive(Clone, Default)]
@@ -241,6 +243,8 @@ struct Check {
     grey: [Option<Vec<u8>>; 2],
     poses: [Option<[f64; 7]>; 2],
     at: Option<Instant>,
+    logged_status: Option<([bool; 2], [bool; 2], bool)>,
+    logged_progress: Option<Instant>,
 }
 
 impl Check {
@@ -291,6 +295,17 @@ impl Check {
             save_cameras(hub, roles.swapped(slot, rank));
             return None;
         }
+        let poses = hub.poses();
+        let controller_poses = [poses[0].is_some(), poses[1].is_some()];
+        let matched = hub.cameras_matched();
+        let status = (live, controller_poses, matched);
+        if self.logged_status != Some(status) {
+            info!(
+                "cameras: matching status: wrist_live={live:?} controller_poses={controller_poses:?} matched={matched} roles={:?}",
+                roles.ranks(),
+            );
+            self.logged_status = Some(status);
+        }
         if self.wave.as_ref().is_some_and(|(at, _)| at.elapsed() >= WAVE_WINDOW) {
             self.wave = None;
         }
@@ -300,7 +315,6 @@ impl Check {
         let now = Instant::now();
         let secs = self.at.map(|t| now.duration_since(t).as_secs_f64()).unwrap_or(0.0);
         self.at = Some(now);
-        let poses = hub.poses();
         let spin = std::array::from_fn(|side| {
             let (was, is) = (self.poses[side], poses[side]);
             self.poses[side] = is;
@@ -311,6 +325,13 @@ impl Check {
             let was = std::mem::replace(&mut self.grey[slot], grey.clone());
             pairing::change(&was?, &grey?)
         });
+        if !matched && self.logged_progress.is_none_or(|at| at.elapsed() >= PAIRING_LOG_PERIOD) {
+            info!(
+                "cameras: matching input: fresh={:?} picture_change={change:?} controller_spin={spin:?}",
+                [fresh[0], fresh[1]],
+            );
+            self.logged_progress = Some(now);
+        }
         if let Some((_, wave)) = &mut self.wave {
             let slot = wave.tick(change, spin)?;
             info!("cameras: one hand waved alone and slot {slot}'s picture moved more");

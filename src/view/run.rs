@@ -8,7 +8,7 @@ use openxr as xr;
 
 use super::mesh;
 use super::panel;
-use super::xr::{controller_pose, has_pose, held, is_tracked, located, pressed, Xr};
+use super::xr::{controller_pose, has_pose, held, is_tracked, located_part, pressed, Xr};
 use super::{gl, painter, place};
 use crate::hub::{Feedback, Hub, CAM_STRIP, SLOT_HEAD};
 
@@ -408,7 +408,7 @@ fn publish_poses(x: &Xr, hub: &Hub, time: xr::Time) {
     for (part, space) in x.tracked.iter().enumerate() {
         let capture = crate::misc::capture::Capture::default();
         let location = space.relate(&x.stage, time);
-        hub.publish_pose(capture, part, located(location));
+        hub.publish_pose(capture, part, located_part(part, location));
     }
 }
 

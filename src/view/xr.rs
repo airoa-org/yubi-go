@@ -1,10 +1,12 @@
 use anyhow::Context as _;
+use std::sync::Mutex;
+
 use log::{info, warn};
 use openxr as xr;
 use openxr::sys::Handle as _;
 
 use super::gl::{self, Egl};
-use crate::hub::{Hub, InputChange};
+use crate::hub::{Hub, InputChange, SOURCE_NAMES, SRC_CONTROLLER, SRC_HMD};
 use crate::misc::capture::Capture;
 use crate::misc::clock::boottime_ns;
 use crate::misc::pose::{components, ComponentTracking, Located, Velocity};
@@ -188,6 +190,50 @@ pub fn located(location: xr::Result<(xr::SpaceLocation, xr::SpaceVelocity)>) -> 
     Located { velocity, ..located }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct PoseQuery {
+    error: Option<xr::sys::Result>,
+    flags: Option<xr::SpaceLocationFlags>,
+}
+
+/// The last query logged for the left controller, right controller and headset.
+/// Pose values stream at 120 Hz, but only an error or flags transition is news.
+static POSE_QUERIES: Mutex<[Option<PoseQuery>; 3]> = Mutex::new([None; 3]);
+
+/// Convert a query and preserve the evidence needed to explain tracking faults.
+pub(super) fn located_part(
+    part: usize,
+    location: xr::Result<(xr::SpaceLocation, xr::SpaceVelocity)>,
+) -> Located {
+    let query = match &location {
+        Ok((location, _)) => PoseQuery { error: None, flags: Some(location.location_flags) },
+        Err(&error) => PoseQuery { error: Some(error), flags: None },
+    };
+    let source = [SRC_CONTROLLER[0], SRC_CONTROLLER[1], SRC_HMD][part];
+    let name = SOURCE_NAMES[source];
+    let mut previous = POSE_QUERIES.lock().unwrap();
+    if previous[part] != Some(query) {
+        previous[part] = Some(query);
+        match &location {
+            Ok((location, _)) => {
+                let flags = location.location_flags;
+                info!(
+                    "openxr pose: {name}: valid={} tracked={} position_valid={} orientation_valid={} position_tracked={} orientation_tracked={} location_flags={flags:?}",
+                    has_pose(flags),
+                    is_tracked(flags),
+                    flags.contains(xr::SpaceLocationFlags::POSITION_VALID),
+                    flags.contains(xr::SpaceLocationFlags::ORIENTATION_VALID),
+                    flags.contains(xr::SpaceLocationFlags::POSITION_TRACKED),
+                    flags.contains(xr::SpaceLocationFlags::ORIENTATION_TRACKED),
+                );
+            }
+            Err(error) => warn!("openxr pose: {name}: locate failed: {error}"),
+        }
+    }
+    drop(previous);
+    located(location)
+}
+
 pub fn pressed(session: &xr::Session<xr::OpenGlEs>, action: &xr::Action<bool>) -> bool {
     action
         .state(session, xr::Path::NULL)
@@ -242,7 +288,11 @@ fn start_pose_sampler(
             seq += 1;
             if let Ok(time) = sampler.instance.now() {
                 for (part, space) in sampler.spaces.iter().enumerate() {
-                    hub.publish_pose(capture, part, located(space.relate(&sampler.stage, time)));
+                    hub.publish_pose(
+                        capture,
+                        part,
+                        located_part(part, space.relate(&sampler.stage, time)),
+                    );
                 }
             }
             next += period;
@@ -435,6 +485,7 @@ impl Xr {
             }
         }
         instance.suggest_interaction_profile_bindings(profile, &bindings).context("bindings")?;
+        info!("openxr: Oculus Touch grip poses bound for left and right controllers");
         session.attach_action_sets(&[&actions.set]).context("attach_action_sets")?;
 
         let stage = session

@@ -683,9 +683,46 @@ everything else, including `episodes/`, `exports/`, `db/` and `usb-events.log`. 
 | Settings ignored, rig is standalone | `config.json` is not readable (`chmod 644`), or `backend.base_url`/`api_key` is missing. |
 | The wrists are swapped | Unplug both wrist cameras, plug them back in, and turn one gripper (section 9). |
 
-To read the app's log, connect adb (section 2.2) and run `adb logcat -s yubigo`. Useful lines:
+### Export a diagnostic log
+
+The app runs and writes its log on the headset. adb only copies that log to the computer; no SD
+card is needed. Connect adb before launching the app (section 2.2 if the hub is attached), and
+check that `adb devices` shows the headset as `device`.
+
+1. Start the capture **before** launching YUBI Go:
+
+   ```bash
+   adb logcat -v threadtime -s yubigo > yubigo.log
+   ```
+
+   The terminal stays quiet while it writes the file.
+
+2. Launch YUBI Go and reproduce the problem. For controller or camera-assignment errors, keep
+   the app running for another 15 seconds so it captures the tracking transitions and the camera
+   matching inputs.
+3. Press **Ctrl+C** in the terminal. `yubigo.log` is now in the terminal's current directory;
+   attach it to the problem report.
+
+If the problem has already happened, save the messages still in the headset's log buffer:
+
+```bash
+adb logcat -d -v threadtime -s yubigo > yubigo.log
+```
+
+The buffer is temporary and older messages may have been overwritten, so a live capture is more
+reliable. To include Android and OpenXR system messages as well as the app's messages, use:
+
+```bash
+adb logcat -d -v threadtime > full-logcat.log
+```
+
+Useful lines in the app log:
 
 - `airoa_core component startup: … core <commit>`: airoa_core is up.
+- `openxr pose: …`: a controller or the headset changed tracking state, including the OpenXR
+  validity/tracking flags or the query error.
+- `cameras: matching status/input: …`: which cameras and controller poses are available, and the
+  image-change and rotation inputs used for camera matching.
 - `episode episode_…: task "…"`: an episode started.
 - `task refused: …`: why a start was refused.
 - `[<camera name>] t=…s fps=… … MB/s total_frames=… errs=0 …`: each camera, every 5 s.

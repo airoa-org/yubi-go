@@ -1,0 +1,35 @@
+### 1. Connect the device
+adb devices
+Connect it by USB, authorize USB debugging, then verify:
+
+The device should appear with status device .
+
+### 2. Start capturing before launching YUBI Go
+Run this on your computer:
+
+```
+adb logcat -v threadtime -s yubigo | tee yubigo.log
+```
+This displays the device’s logs and simultaneously saves them to yubigo.log in your terminal’s current directory.
+
+### 3. Reproduce the problem
+While the command remains running:
+
+1. Launch YUBI Go on the device.
+2. Wait for the controller errors.
+3. Rotate a gripper to reproduce the camera-matching issue.
+4. Wait about 10–15 seconds to capture the pairing diagnostics.
+Then return to the terminal and press Ctrl+C . You can now open or share yubigo.log .
+
+### If the errors already happened
+Dump the messages currently retained in the device’s log buffer:
+
+```
+adb logcat -d -v threadtime -s yubigo > yubigo.log
+```
+If you also want Android/OpenXR system messages alongside the application logs:
+
+```
+adb logcat -d -v threadtime > full-logcat.log
+```
+The application remains on the device throughout; adb only exports its logs.
